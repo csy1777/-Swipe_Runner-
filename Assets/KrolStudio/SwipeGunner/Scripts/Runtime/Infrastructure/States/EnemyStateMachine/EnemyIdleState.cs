@@ -10,7 +10,6 @@ namespace KrolStudio
         readonly EnemyConfig config;
         readonly IEnemyContext enemyContext;
         readonly IPlayerContext playerContext;
-        readonly ILogService logService;
 
         float t;
         float duration;
@@ -19,14 +18,12 @@ namespace KrolStudio
                               EnemyConfig config,
                               IEnemyContext enemyContext,
                               IPlayerContext playerContext,
-                              ILogService logService,
                               EnemyChaseTransitionChecker pursuitTransitionChecker)
         {
             this.stateMachine = stateMachine;
             this.pursuitTransitionChecker = pursuitTransitionChecker;
             this.enemyContext = enemyContext;
             this.playerContext = playerContext;
-            this.logService = logService;
             this.config = config;
         }
 

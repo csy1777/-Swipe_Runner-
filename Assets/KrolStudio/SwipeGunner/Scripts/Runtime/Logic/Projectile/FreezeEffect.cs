@@ -49,9 +49,6 @@ namespace KrolStudio
         /// <summary>当前是否处于冻结中。</summary>
         bool frozen;
 
-        /// <summary>是否正在冻结（调试 / 外部查询用）。</summary>
-        public bool IsActive => frozen;
-
         /// <summary>
         /// 施加冰冻。重复命中会刷新时长，不会叠层、不会重复换材质。
         /// </summary>

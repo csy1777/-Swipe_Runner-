@@ -27,3 +27,4 @@ MonoBehaviour:
   partUpgradeLevelConfig: {fileID: 11400000, guid: 3747cf02f8ca28b48bf37c2114e9ec79, type: 2}
   adsConfig: {fileID: 11400000, guid: 31a31ee168154214188c0a1718297438, type: 2}
   fireModeConfig: {fileID: 11400000, guid: 7200d9410a40aed4fa3d25d2149143a4, type: 2}
+  buffCardDatabase: {fileID: 11400000, guid: 288a18c0d829c04459437e0608bb1a26, type: 2}

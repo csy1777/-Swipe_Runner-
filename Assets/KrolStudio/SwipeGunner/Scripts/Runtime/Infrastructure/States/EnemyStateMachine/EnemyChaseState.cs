@@ -8,21 +8,18 @@ namespace KrolStudio
         readonly EnemyStateMachine stateMachine;
         readonly IPlayerContext playerContext;
         readonly IEnemyContext enemyContext;
-        readonly ILogService logService;
         
         EnemyConfig config;
 
         public EnemyChaseState(EnemyStateMachine stateMachine, 
                                EnemyConfig config,
                                IPlayerContext playerContext, 
-                               IEnemyContext enemyContext,
-                               ILogService logService)
+                               IEnemyContext enemyContext)
         {
             this.stateMachine = stateMachine;
             this.playerContext = playerContext;
             this.enemyContext = enemyContext;
             this.config = config;
-            this.logService = logService;
         }
 
         public UniTask Enter()
@@ -66,7 +63,6 @@ namespace KrolStudio
         {
             Vector3 toTarget = (playerContext.Transform.position - enemyContext.Transform.position).normalized;
             float dot = Vector3.Dot(playerContext.Transform.forward, toTarget);
-            //logService.Log("IsBehindTarget: " + dot);
             return dot > config.backAngleThreshold; // backAngleThreshold Provides a small "tolerance angle"
         }
 

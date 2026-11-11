@@ -10,13 +10,11 @@ namespace KrolStudio
         readonly IEnemyContext enemyContext;
         readonly IPlayerContext playerContext;
         readonly EnemyChaseTransitionChecker pursuitTransitionChecker;
-        readonly ILogService logService;
 
         Vector3 destenationPoint;
 
         public EnemyWanderState(EnemyStateMachine stateMachine, 
                                 EnemyConfig config,
-                                ILogService logService,
                                 IEnemyContext enemyContext,
                                 EnemyChaseTransitionChecker pursuitTransitionChecker,
                                 IPlayerContext playerContext)
@@ -25,7 +23,6 @@ namespace KrolStudio
             this.enemyContext = enemyContext;
             this.pursuitTransitionChecker = pursuitTransitionChecker;
             this.playerContext = playerContext;
-            this.logService = logService;
             this.config = config; 
         }
 

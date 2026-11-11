@@ -14,8 +14,24 @@ namespace KrolStudio
     public struct BulletStats
     {
         /// <summary>
+        /// 本局已解锁的效果位掩码：第 (int)BulletEffectId 位为 1 表示已解锁。
+        /// 0 = 什么技能都没有（纯子弹），由 RunBuffService.Reset() 负责清空。
+        ///
+        /// 为什么用位掩码而不是 bool 字段：
+        ///   BulletStats 会按值拷进 BulletEffectContext，每次都拷贝；
+        ///   一个 int 比一串 bool 更省，而且加新效果不用改结构体布局。
+        /// </summary>
+        public int UnlockedEffects;
+
+        /// <summary>这个效果本局解锁了没有。这决定"有没有"，具体强度看下面的数值字段。</summary>
+        public bool IsUnlocked(BulletEffectId id)
+        {
+            return (UnlockedEffects & (1 << (int)id)) != 0;
+        }
+
+        /// <summary>
         /// 范围伤害半径（米）。
-        /// 0 = 没有范围技能：所有效果（爆炸/燃烧/冰冻）都只作用于直击目标。
+        /// 0 = 半径为 0，即使解锁了也不会打范围。
         /// 增益卡通过 RunBuffService 改它。
         /// </summary>
         public float AoeRadius;

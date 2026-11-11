@@ -23,6 +23,8 @@ namespace KrolStudio
         
         [SerializeField] FireModeConfig fireModeConfig;
 
+        [SerializeField] BuffCardDatabase buffCardDatabase;
+
         public override void InstallBindings()
         {
             Container.BindInstance(gameplayAssetsConfig);
@@ -40,6 +42,7 @@ namespace KrolStudio
             Container.BindInstance(partUpgradeLevelConfig);
             Container.BindInstance(adsConfig);
             Container.BindInstance(fireModeConfig);
+            Container.BindInstance(buffCardDatabase);
         }
     }
 }

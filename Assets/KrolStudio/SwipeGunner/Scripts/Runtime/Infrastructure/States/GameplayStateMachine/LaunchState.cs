@@ -14,6 +14,8 @@ namespace KrolStudio
         readonly IOverHeatHudView overHeatHud;
         readonly ISaveLoadService saveLoadService;
         readonly IPlayerContext playerContext;
+        readonly IShopService shopService;
+        readonly IRunEconomyService runEconomyService;
 
         [Inject]
         public LaunchState(GameplayStateMachine gameplayStateMachine,
@@ -24,7 +26,9 @@ namespace KrolStudio
                            IRocketHud rocketHud,
                            IOverHeatHudView overHeatHud,
                            ISaveLoadService saveLoadService,
-                           IPlayerContext playerContext)
+                           IPlayerContext playerContext,
+                           IShopService shopService,
+                           IRunEconomyService runEconomyService)
         {
             this.gameplayStateMachine = gameplayStateMachine;
             this.logService = logService;
@@ -35,11 +39,17 @@ namespace KrolStudio
             this.overHeatHud = overHeatHud;
             this.saveLoadService = saveLoadService;
             this.playerContext = playerContext;
+            this.shopService = shopService;
+            this.runEconomyService = runEconomyService;
         }
 
         public UniTask Enter()
         {
             logService.Log($"Entered {nameof(LaunchState)}");
+
+            // 每关刷新一次商店货架：同一关内反复开关商店不会重刷，避免白嫖重抽。
+            // 权重在 BuffCardDef.weight 里配（数值卡为主，效果卡只是偶尔出现）。
+            shopService.RefreshStock();
 
             hudView.DisplayMeterProgress(false);
             rocketHud.DisplayRocketLauncher(false);
@@ -56,6 +66,12 @@ namespace KrolStudio
         public UniTask Exit()
         {
             saveLoadService.SaveProgress(SaveKey.All);     // For saving the upgrade and other related data
+
+            // 离开 LaunchScreen、真正开始打这一关：记下芯片余额。
+            // 失败时回滚到这个值 → 本关击杀/奖励的芯片全部作废。
+            // 必须在商店购买之后快照，这样"已经花掉的芯片"不会被退回。
+            runEconomyService.SnapshotLevelStart();
+
             return default;
         }
     }

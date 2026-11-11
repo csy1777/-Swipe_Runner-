@@ -19,6 +19,13 @@ namespace KrolStudio
         [SerializeField] TextMeshProUGUI upgradeCost;
         [Space]
         [SerializeField] TutorialHand tutorialHand;
+        [Space]
+        [Tooltip("商店面板（LaunchScreen 内的一个面板，不是 WindowService 的窗口）")]
+        [SerializeField] ShopPanel shopPanel;
+        [SerializeField] Button shopButton;
+        [Tooltip("免费抽卡面板（和商店并列）")]
+        [SerializeField] DrawPanel drawPanel;
+        [SerializeField] Button drawButton;
 
         private GameplayStateMachine gameplayStateMachine;
         private BoardManager boardManager;
@@ -70,6 +77,13 @@ namespace KrolStudio
             addPart.onClick.AddListener(boardManager.AddPart);
             addIncome.onClick.AddListener(AddIncome);
 
+            // 商店入口：面板自己 SetActive，和 WindowService 的窗口栈无关
+            if (shopButton != null)
+                shopButton.onClick.AddListener(OpenShop);
+
+            if (drawButton != null)
+                drawButton.onClick.AddListener(OpenDraw);
+
             upgradeSystem.IncomeLevelIncreased += UpdateIncomeCost;
             upgradeSystem.UpgradeLevelIncreased += UpdateUpgradePartCost;
 
@@ -88,10 +102,36 @@ namespace KrolStudio
             addPart.onClick.RemoveListener(boardManager.AddPart);
             addIncome.onClick.RemoveListener(AddIncome);
 
+            if (shopButton != null)
+                shopButton.onClick.RemoveListener(OpenShop);
+
+            if (drawButton != null)
+                drawButton.onClick.RemoveListener(OpenDraw);
+
             upgradeSystem.IncomeLevelIncreased -= UpdateIncomeCost;
             upgradeSystem.UpgradeLevelIncreased -= UpdateUpgradePartCost;
 
             boardManager.OnSetPartInteractable -= SetAddPartButtonInteractable;
+        }
+
+        private void OpenShop()
+        {
+            // 商店和抽卡是两个全屏面板，同一时间只能开一个：
+            // 打开商店前先把抽卡面板关掉，避免两个面板叠在一起。
+            if (drawPanel != null)
+                drawPanel.Close();
+
+            if (shopPanel != null)
+                shopPanel.Open();
+        }
+
+        private void OpenDraw()
+        {
+            if (shopPanel != null)
+                shopPanel.Close();
+
+            if (drawPanel != null)
+                drawPanel.Open();
         }
 
         private void PlayTutorial()

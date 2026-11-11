@@ -11,7 +11,6 @@ namespace KrolStudio
         [SerializeField] private TrailRenderer trailRenderer;
 
         private ProjectileConfig config;
-        private ILogService logService;
         private IPlayerContext playerContext;
         private IRunBuffService runBuffService;
         private Camera cam;
@@ -36,13 +35,11 @@ namespace KrolStudio
         [Inject]
         public void Construct(ProjectileConfig config, 
                               IPlayerContext playerContext, 
-                              ILogService logService,
                               IRunBuffService runBuffService,
                               [Inject(Id = "MainCamera")] Camera cam)
         {
             this.config = config;
             this.playerContext = playerContext;
-            this.logService = logService;
             this.runBuffService = runBuffService;
             this.cam = cam;
         }
@@ -188,7 +185,10 @@ namespace KrolStudio
             DrawCapsule(debugPreviousPosition, flyDirection, debugDistance, config.sphereCastRadius);
 
             // ==== [范围伤害] 可视化：选中子弹时画出本局的范围半径，方便调参 ====
-            float aoeRadius = runBuffService != null ? runBuffService.Stats.AoeRadius : 0f;
+            // 没解锁范围技能时不画（此时它会打单体）
+            float aoeRadius = runBuffService != null && runBuffService.IsUnlocked(BulletEffectId.Aoe)
+                ? runBuffService.Stats.AoeRadius
+                : 0f;
             if (aoeRadius > 0f)
             {
                 Gizmos.color = new Color(1f, 0.45f, 0f, 0.35f);
@@ -230,36 +230,6 @@ namespace KrolStudio
                 Gizmos.DrawLine(end + offset, end + nextOffset);
 
                 // Side lines
-                Gizmos.DrawLine(start + offset, end + offset);
-            }
-        }
-
-        private void DrawCapsuleV2(Vector3 start, Vector3 direction, float distance, float radius)
-        {
-            Vector3 end = start + direction * distance;
-
-            // Rotation to orient the capsule in the desired direction
-            Quaternion rotation = Quaternion.LookRotation(direction);
-
-            // Segments for smoothness
-            int segments = 12;
-
-            // Draw the body of the capsule (cylinder)
-            for (int i = 0; i < segments; i++)
-            {
-                float angle = (360f / segments) * i;
-                float nextAngle = (360f / segments) * (i + 1);
-
-                Vector3 offset = rotation * new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad) * radius, Mathf.Sin(angle * Mathf.Deg2Rad) * radius, 0f);
-                Vector3 nextOffset = rotation * new Vector3(Mathf.Cos(nextAngle * Mathf.Deg2Rad) * radius, Mathf.Sin(nextAngle * Mathf.Deg2Rad) * radius, 0f);
-
-                Gizmos.color = Color.red;
-
-                // Two rings at the ends
-                Gizmos.DrawLine(start + offset, start + nextOffset);
-                Gizmos.DrawLine(end + offset, end + nextOffset);
-
-                // Lines between the rings
                 Gizmos.DrawLine(start + offset, end + offset);
             }
         }

@@ -20,6 +20,10 @@ namespace KrolStudio
     {
         public void Apply(IHealth target, BulletEffectContext context)
         {
+            // 第一层：本局有没有解锁"爆炸"这张卡（失败清零后会变回没有）
+            if (!context.Stats.IsUnlocked(BulletEffectId.Explosion))
+                return;
+
             BulletStats stats = context.Stats;
 
             if (context.IsDirectHit)

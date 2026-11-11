@@ -50,7 +50,13 @@ namespace KrolStudio
             // （"一枪打死最后一只"也应该炸开），所以死亡由各个效果自己兜。
             ApplyAll(context.DirectTarget, context);
 
-            // ---------- 2) 范围：只有解锁了范围技能才查 ----------
+            // ---------- 2) 范围：只有解锁了范围技能、且半径 > 0 才查 ----------
+            // 两层判断：
+            //   IsUnlocked(Aoe) → 本局有没有"范围伤害"这张卡；
+            //   AoeRadius > 0   → 解锁后半径被数值卡叠成了多少。
+            if (!context.Stats.IsUnlocked(BulletEffectId.Aoe))
+                return;
+
             float radius = context.Stats.AoeRadius;
             if (radius <= 0f)
                 return;
@@ -79,7 +85,7 @@ namespace KrolStudio
         /// 而爆炸特效仍然要播。所以每个效果实现都必须能安全处理已死亡的目标
         /// （TakeDamage 对 0 血目标是空操作；燃烧/冰冻自己会判 IsAlive）。
         /// </summary>
-        public static void ApplyAll(IHealth target, BulletEffectContext context)
+        static void ApplyAll(IHealth target, BulletEffectContext context)
         {
             if (target == null)
                 return;

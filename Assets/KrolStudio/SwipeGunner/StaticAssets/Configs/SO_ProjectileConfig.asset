@@ -30,3 +30,4 @@ MonoBehaviour:
   burnVfxHeight: 0.8
   freezeDuration: 1.5
   freezeMaterial: {fileID: 2100000, guid: 4a9c1aa0370c5074ba2ee0b7e9880772, type: 2}
+  debugUnlockAllEffects: 1

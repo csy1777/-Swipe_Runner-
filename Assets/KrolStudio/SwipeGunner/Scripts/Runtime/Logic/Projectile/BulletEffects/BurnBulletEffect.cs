@@ -14,7 +14,11 @@ namespace KrolStudio
     {
         public void Apply(IHealth target, BulletEffectContext context)
         {
-            // 数值来自本局快照（0 = 没解锁这颗效果）
+            // 第一层：本局有没有解锁"燃烧"这张卡
+            if (!context.Stats.IsUnlocked(BulletEffectId.Burn))
+                return;
+
+            // 第二层：解锁后有多强（数值来自本局快照，0 等于没有）
             if (context.Stats.BurnDamagePerSecond <= 0f || context.Stats.BurnDuration <= 0f)
                 return;
 

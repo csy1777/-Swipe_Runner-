@@ -14,7 +14,6 @@ namespace KrolStudio
         PlayerConfig config;
         CameraSwitcher cameraSwitcher;
         IPlayerContext playerContext;
-        ILogService logService;
 
         bool isSpeedChanged = false;
         float targetSpeed;
@@ -30,13 +29,11 @@ namespace KrolStudio
         [Inject]
         void Construct(PlayerConfig config, 
                        CameraSwitcher cameraSwitcher, 
-                       IPlayerContext playerContext,
-                       ILogService logService)
+                       IPlayerContext playerContext)
         {
             this.config = config;
             this.cameraSwitcher = cameraSwitcher;
             this.playerContext = playerContext;
-            this.logService = logService;
         }
 
         public void SetPosition()

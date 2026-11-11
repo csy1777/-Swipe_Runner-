@@ -7,15 +7,11 @@ namespace KrolStudio
         readonly EnemyStateMachine stateMachine;
         readonly IEnemyContext enemyContext;
 
-        readonly ILogService logService;
-
         public EnemyHitState(EnemyStateMachine stateMachine, 
-                             IEnemyContext enemyContext,
-                             ILogService logService)
+                             IEnemyContext enemyContext)
         {
             this.stateMachine = stateMachine;
             this.enemyContext = enemyContext;
-            this.logService = logService;
         }
 
         public UniTask Enter()
