@@ -93,10 +93,16 @@ namespace KrolStudio
 
         private void NotifyProgressReaderServices()
         {
+            // 读档期间先挂上"未就绪"标记：这期间钱包/关卡等还是默认值，
+            // 如果此时（比如切后台）触发自动存档，会把 0 写回存档。
+            persistentProgress.MarkUnloaded();
+
             persistentProgress.Progress = saveLoadService.LoadProgress();
 
             foreach (var reader in saveLoadService.ProgressReader())
                 reader.LoadProgress(persistentProgress.Progress);
+
+            persistentProgress.MarkLoaded();
         }
 
         public UniTask Exit()

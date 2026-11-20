@@ -50,11 +50,14 @@ namespace KrolStudio
         /// </summary>
         void ExpireLevel(int level);
 
+        /// <summary>失败重置 run 时调用：清空所有领取/过期记录（新一局从第 1 关重来）。</summary>
+        void Reset();
+
         /// <summary>这一关是不是已经错过了奖励（UI 用来区分"已领取"和"已错过"）。</summary>
         bool HasExpired(int level);
     }
 
-    public class FreeDrawService : IFreeDrawService
+    public class FreeDrawService : IFreeDrawService, IProgressSaver, IProgressReader
     {
         const int OptionsPerDraw = 3;
 
@@ -78,11 +81,48 @@ namespace KrolStudio
         readonly Dictionary<string, List<BuffCardDef>> optionsCache = new Dictionary<string, List<BuffCardDef>>();
 
         [Inject]
-        public FreeDrawService(BuffCardDatabase database, IBuffCardService buffCardService, ILogService logService)
+        public FreeDrawService(BuffCardDatabase database, IBuffCardService buffCardService,
+                               ILogService logService, ISaveLoadService saveLoadService)
         {
             this.database = database;
             this.buffCardService = buffCardService;
             this.logService = logService;
+
+            // 领取/过期记录要跨"退出游戏"保留（失败重置时才清空）
+            saveLoadService.Register(SaveKey.FreeDrawState, this);
+        }
+
+        // ==================== 存档 ====================
+
+        public void UpdateProgress(PlayerProgress progress)
+        {
+            progress.FreeDrawClaimed = new List<string>(claimed);
+            progress.FreeDrawExpired = new List<string>(expired);
+        }
+
+        public void LoadProgress(PlayerProgress progress)
+        {
+            if (progress == null)
+                return;
+
+            claimed.Clear();
+            expired.Clear();
+
+            if (progress.FreeDrawClaimed != null)
+            {
+                for (int i = 0; i < progress.FreeDrawClaimed.Count; i++)
+                    claimed.Add(progress.FreeDrawClaimed[i]);
+            }
+
+            if (progress.FreeDrawExpired != null)
+            {
+                for (int i = 0; i < progress.FreeDrawExpired.Count; i++)
+                    expired.Add(progress.FreeDrawExpired[i]);
+            }
+
+            // 退出重进时，之前看过但没领的候选作废（重新抽一批），
+            // 但 claimed 记录保证已领的不会重复给。
+            optionsCache.Clear();
         }
 
         public List<FreeDrawKind> GetKindsForLevel(int level)
@@ -179,6 +219,13 @@ namespace KrolStudio
             optionsCache.Remove(Key(level, kind));
 
             logService.Log($"Free draw claimed: level {level} / {kind} / [{card.id}]");
+        }
+
+        public void Reset()
+        {
+            claimed.Clear();
+            expired.Clear();
+            optionsCache.Clear();
         }
 
         public void ExpireLevel(int level)

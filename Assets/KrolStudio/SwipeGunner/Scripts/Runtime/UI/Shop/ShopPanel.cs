@@ -34,6 +34,10 @@ namespace KrolStudio
         [SerializeField] Button nextButton;
         [SerializeField] TextMeshProUGUI pageLabel;
 
+        [Header("重抽")]
+        [SerializeField] Button rerollButton;
+        [SerializeField] TextMeshProUGUI rerollLabel;
+
         IShopService shopService;
         IBuffCardService buffCardService;
         IWalletService walletService;
@@ -54,6 +58,7 @@ namespace KrolStudio
             if (closeButton != null) closeButton.onClick.AddListener(Close);
             if (prevButton != null) prevButton.onClick.AddListener(PrevPage);
             if (nextButton != null) nextButton.onClick.AddListener(NextPage);
+            if (rerollButton != null) rerollButton.onClick.AddListener(OnRerollClicked);
         }
 
         /// <summary>打开商店（每次回到第一页）。</summary>
@@ -62,6 +67,9 @@ namespace KrolStudio
             gameObject.SetActive(true);
             page = 0;
             ShowPage();
+
+            // 打开时重算：距上次打开可能赚过/花过芯片，重抽按钮的可点性要更新
+            UpdateRerollButton();
         }
 
         public void Close()
@@ -113,6 +121,41 @@ namespace KrolStudio
 
             if (hintText != null)
                 hintText.text = string.Empty;
+        }
+
+        /// <summary>重抽按钮：显示当前价格，芯片不够就置灰。</summary>
+        void UpdateRerollButton()
+        {
+            if (rerollButton == null)
+                return;
+
+            int cost = shopService.GetRerollCost();
+
+            if (rerollLabel != null)
+                rerollLabel.text = "重抽 " + cost;
+
+            rerollButton.interactable = walletService.HasEnough(CurrencyType.Chips, cost);
+        }
+
+        void OnRerollClicked()
+        {
+            PurchaseResult result = shopService.TryReroll();
+
+            if (result == PurchaseResult.Success)
+            {
+                page = 0;
+                ShowPage();          // 换一批卡，回到第一页
+
+                // 重抽次数 +1 → 价格涨了，按钮文字和可点性都要重算
+                UpdateRerollButton();
+
+                if (hintText != null)
+                    hintText.text = "已重抽";
+            }
+            else if (hintText != null)
+            {
+                hintText.text = "芯片不足";
+            }
         }
 
         /// <summary>把"这张卡现在该显示成什么样"算出来交给卡槽（价格 / 能不能买都是商店的规则）。</summary>
@@ -168,6 +211,9 @@ namespace KrolStudio
                 if (index < catalog.Count)
                     BindCard(cardViews[i], catalog[index]);
             }
+
+            // 买卡后芯片变少，重抽按钮的可点性也要跟着更新
+            UpdateRerollButton();
         }
     }
 }

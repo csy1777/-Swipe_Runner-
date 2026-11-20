@@ -35,7 +35,7 @@ namespace KrolStudio
         /// <summary>直击：额外伤害 + 播一次爆炸特效。</summary>
         void ApplyDirect(IHealth target, BulletEffectContext context, BulletStats stats)
         {
-            // 特效永远播（即使没配倍率），让玩家看到"这一枪是爆裂弹头"
+            // 特效永远播（即使没配倍率）
             ExplosionVfx.Play(context.HitPoint, stats.AoeRadius, context.Config);
 
             if (stats.ExplosionDirectExtra <= 0f)

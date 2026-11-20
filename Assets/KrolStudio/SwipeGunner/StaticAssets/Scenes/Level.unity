@@ -2847,8 +2847,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1841349108}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.33491427, y: 0, z: 0, w: 0.9422486}
-  m_LocalPosition: {x: -1.01, y: 7.48, z: -6.31}
+  m_LocalRotation: {x: 0.19500041, y: 0.8050062, z: -0.39903796, w: 0.39333016}
+  m_LocalPosition: {x: -4.65, y: 5.81, z: 3}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2942,7 +2942,7 @@ Camera:
   far clip plane: 5000
   field of view: 60
   orthographic: 0
-  orthographic size: 5
+  orthographic size: 10
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2

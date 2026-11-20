@@ -15,6 +15,7 @@ namespace KrolStudio
     {
         readonly LevelList levelList;
         readonly IHudView hudView;
+        readonly DefaultPlayerProgress defaultPlayerProgress;
 
         int currentLevelIndex;
         public int CurrentLevelIndex 
@@ -34,15 +35,24 @@ namespace KrolStudio
         public SplineContainer GetPathSpline => CurrentLevel.playerPathSpline;
 
         [Inject]
-        public LevelPlacer(LevelList levelList, IHudView hudView, ISaveLoadService saveLoadService)
+        public LevelPlacer(LevelList levelList, IHudView hudView,
+                           DefaultPlayerProgress defaultPlayerProgress,
+                           ISaveLoadService saveLoadService)
         {
             this.levelList = levelList;
             this.hudView = hudView;
+            this.defaultPlayerProgress = defaultPlayerProgress;
 
             saveLoadService.Register(SaveKey.LevelPlacer, this);
         }
 
         public void IncrementLevelIndex() => CurrentLevelIndex++;
+
+        /// <summary>失败重置 run：关卡回到初始关（配置里的起始关，默认第 1 关）。</summary>
+        public void ResetToFirstLevel()
+        {
+            CurrentLevelIndex = defaultPlayerProgress != null ? defaultPlayerProgress.currentLevelIndex : 1;
+        }
 
         public void LoadLevel()
         {

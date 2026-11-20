@@ -38,11 +38,17 @@ namespace KrolStudio
         /// <summary>花芯片买一张卡。失败时返回原因。</summary>
         PurchaseResult TryBuy(BuffCardDef card);
 
-        /// <summary>失败时调用：价格计数归零。</summary>
+        /// <summary>现在重抽一次要多少芯片（每重抽一次涨一次，失败重开一局归零）。</summary>
+        int GetRerollCost();
+
+        /// <summary>花芯片重抽货架。成功会换一批新卡。</summary>
+        PurchaseResult TryReroll();
+
+        /// <summary>失败 / 新一局时调用：价格计数和重抽次数归零。</summary>
         void ResetPrices();
     }
 
-    public class ShopService : IShopService
+    public class ShopService : IShopService, IProgressSaver, IProgressReader
     {
         readonly IWalletService walletService;
         readonly IBuffCardService buffCardService;
@@ -55,7 +61,14 @@ namespace KrolStudio
         /// <summary>效果卡已购买次数，单独计数——效果卡涨价更凶，难度更高。</summary>
         int effectPurchases;
 
-        /// <summary>当前这一关的商店货架（按权重刷出来的一批）。</summary>
+        /// <summary>本局重抽次数：每次重抽都让下一次更贵。</summary>
+        int rerollCount;
+
+        /// <summary>重抽基础价 / 每次递增。100 → 200 → 300 …</summary>
+        const int RerollBasePrice = 100;
+        const int RerollPriceStep = 150;
+
+        /// <summary>当前这一关的商店货架（按权重刷出来的一批）。货架不进存档，每关重刷。</summary>
         readonly List<BuffCardDef> stock = new List<BuffCardDef>();
 
         /// <summary>一页 3 张 × 3 页。</summary>
@@ -65,15 +78,57 @@ namespace KrolStudio
         public ShopService(IWalletService walletService,
                            IBuffCardService buffCardService,
                            BuffCardDatabase database,
-                           ILogService logService)
+                           ILogService logService,
+                           ISaveLoadService saveLoadService)
         {
             this.walletService = walletService;
             this.buffCardService = buffCardService;
             this.database = database;
             this.logService = logService;
+
+            // 涨价计数要跨"退出游戏"保留（失败时才清零）
+            saveLoadService.Register(SaveKey.ShopPrices, this);
         }
 
         public IReadOnlyList<BuffCardDef> Stock => stock;
+
+        // ==================== 存档 ====================
+
+        public void UpdateProgress(PlayerProgress progress)
+        {
+            progress.ShopNumericPurchases = numericPurchases;
+            progress.ShopEffectPurchases = effectPurchases;
+            progress.ShopRerolls = rerollCount;
+        }
+
+        public void LoadProgress(PlayerProgress progress)
+        {
+            if (progress == null)
+                return;
+
+            numericPurchases = progress.ShopNumericPurchases;
+            effectPurchases = progress.ShopEffectPurchases;
+            rerollCount = progress.ShopRerolls;
+        }
+
+        public int GetRerollCost()
+        {
+            return RerollBasePrice + RerollPriceStep * rerollCount;
+        }
+
+        public PurchaseResult TryReroll()
+        {
+            int cost = GetRerollCost();
+
+            if (!walletService.TryPurchase(CurrencyType.Chips, cost, this))
+                return PurchaseResult.NotEnoughChips;
+
+            rerollCount++;
+            RefreshStock();
+
+            logService.Log($"Rerolled shop for {cost} chips (next costs {GetRerollCost()})");
+            return PurchaseResult.Success;
+        }
 
         /// <summary>
         /// 按权重刷一批货架。每关开始时调用（LaunchState.Enter）。
@@ -175,6 +230,7 @@ namespace KrolStudio
         {
             numericPurchases = 0;
             effectPurchases = 0;
+            rerollCount = 0;      // 新一局：重抽价格回到 100
         }
 
         void CountPurchase(BuffCardDef card)

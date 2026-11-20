@@ -1,0 +1,22 @@
+﻿[16] style=Body Text runs=5
+    bold=None size=None name=宋体 text=''
+    bold=None size=None name=宋体 text=' '
+    bold=True size=None name=宋体 text='工具插件:'
+    bold=False size=None name=宋体 text='了解'
+    bold=None size=None name=宋体 text='DoTween,InputSystem,Cinemachine,ShaderGraph,xlua,NavMesh等'
+   FULL: ' 工具插件:了解DoTween,InputSystem,Cinemachine,ShaderGraph,xlua,NavMesh等'
+[21] style=Body Text runs=4
+    bold=None size=None name=宋体 text=''
+    bold=None size=None name=宋体 text=' '
+    bold=True size=None name=宋体 text='其他:'
+    bold=None size=None name=宋体 text='lua,Blender创作,简单的shader编写,AI工具辅助编程和素材生成'
+   FULL: ' 其他:lua,Blender创作,简单的shader编写,AI工具辅助编程和素材生成'
+[23] style=Normal runs=7
+    bold=True size=12.0 name=宋体 text='<<Swipe Runner（3D 跑酷射击 · 个人二次开发）>>'
+    bold=True size=12.0 name=宋体 text='        '
+    bold=False size=10.0 name=宋体 text='2026年'
+    bold=False size=10.0 name=宋体 text='9'
+    bold=False size=10.0 name=宋体 text='月-2026年'
+    bold=False size=10.0 name=宋体 text='11'
+    bold=False size=10.0 name=宋体 text='月'
+   FULL: '<<Swipe Runner（3D 跑酷射击 · 个人二次开发）>>        2026年9月-2026年11月'

@@ -1,8 +1,8 @@
 # 交接文档 · Swipe Runner（roguelite 改造）
 
 > 用途：换工作区 / 开新会话时，让新的 AI 会话在 1 分钟内恢复全部上下文。
-> 用法：把本文件复制到新工程根目录，新会话第一句说「先读 `_HANDOFF.md`，然后继续做阶段 7（芯片存档）」。
-> 生成时间：2026-11-10（阶段 1~4、5a、5b 完成后更新）
+> 用法：把本文件复制到新工程根目录，新会话第一句说「先读 `_HANDOFF.md`，然后继续做商店/抽卡 UI 精修与全流程实测」。
+> 生成时间：2026-11-12（阶段 1~7 完成后更新）
 
 ---
 
@@ -58,7 +58,7 @@
 | `Logic/Projectile/EnemyQuery.cs` | `FindInRadius(center, radius, results, seen)`：球形查询 + 按 `IHealth` 去重 + 过滤死亡 |
 | `Logic/Projectile/ExplosionVfx.cs` | 只剩"在命中点播一次爆炸粒子"，按 `AoeRadius` 缩放（< 1m 时按 1m 播） |
 | `Installers/GameInstaller.cs` | `BindInterfacesAndSelfTo<RunBuffService>()` |
-| `States/GameplayStateMachine/LoseGameState.cs` | 进状态时 `runBuffService.Reset()`（失败 → 局内层清零） |
+| `States/GameplayStateMachine/LoseGameState.cs` | 失败 = run 结束：关卡回第 1 关、芯片清零、技能/数值/商店价格/抽卡记录全部重置，然后存档 |
 
 当前数值（`SO_ProjectileConfig`）：范围 2m / 爆炸直击 +100%（合计 2 倍）/ 范围伤害 50% + 边缘衰减到 30% / 燃烧 10 dps × 3s，0.5s 一跳 / 冰冻 1.5s。
 
@@ -129,10 +129,11 @@
 `BulletEffectId`：`Aoe = 0, Explosion = 1, Burn = 2, Freeze = 3`。
 每个效果第一行是 `if (!context.Stats.IsUnlocked(id)) return;`，第二行才是数值判断；`ApplyShot` 的范围查询也先看 `IsUnlocked(Aoe)`。
 
-**调试开关**：`SO_ProjectileConfig.debugUnlockAllEffects`
-- `true`（当前）→ 开局解锁全部，等于旧行为；
-- `false` → 纯子弹开局，用来验证锁定和失败清零；
-- **上线前必须为 false**。
+**调试开关**：`SO_ProjectileConfig.debugSkillMode`（三态，`DebugSkillMode`）
+- `UseSaved`（**发布必须用这个**）→ 完全按存档走；
+- `ForceAllLocked` → 强制纯子弹（忽略存档解锁位），用来验证开局/失败重置/从零构筑；
+- `ForceAllUnlocked` → 强制全解锁，用来调手感或测技能组合；
+- **调试模式不会写进存档**：`RunBuffService.UpdateProgress` 在调试模式下直接 return，所以随便切，真实进度不受污染。
 
 ### 9. 卡牌数据 + 商店逻辑（阶段 5b-1）
 
@@ -150,7 +151,7 @@
 - 「重复效果卡折算 `duplicateChips`（150 芯片）」**只属于免费抽卡**（`FreeDrawService.Claim` → `BuffCardService.GrantDuplicateChips`）：抽到重复不能白发空卡。商店是纯买卖，不产芯片。
 - 价格**按类别分开计数**：数值卡 `basePrice 200 + 60 × 数值卡购买次数`；效果卡 `600 + 200 × 效果卡购买次数`。
 - debuff 用 `modifiers` 两条表达（收益 + 代价），例如「过载弹匣 = 燃烧 +10dps / 冰冻 −0.5s」。
-- 失败 → `LoseGameState` 同时清 `RunBuffService.Reset()` 和 `ShopService.ResetPrices()`。
+- 失败 → `LoseGameState` 重置整个 run（关卡回 1、芯片清零、卡与数值清空、价格归零、抽卡记录清空）。
 
 ### 10. 商店面板（阶段 5b-2，粗糙版）
 
@@ -162,10 +163,22 @@
 | `ShopPanel` | 默认 **inactive**，全屏半透明；`SetActive` 开关，**不进 WindowService 栈** |
 
 `ShopPanel` 结构：`Title / Balance / CloseButton / Hint / PrevButton / NextButton / PageLabel / Card_0..2`；
-`Balance` 上挂 `TemporaryText`（`currencyType = Chips`）。
+`Balance` 上挂 `TemporaryText`（`currencyType = Chips`），会跟着钱包实时刷新。
 每个 `Card_N` 是一个 `BuffCardView`（`Title / Description / Price / BuyButton`）。
 `BuffCardView` 是**纯展示组件**：只画标题/描述/价格/按钮文字，点击把卡回调给宿主面板；
 "买还是免费拿、能不能点"由 `ShopPanel` / `DrawPanel` 各自决定。它不认识价格和芯片。
+
+**UI 布局规范（1080×1920，2026-11-12 统一）**：
+- 两个面板共用：标题 `(0,-110)` 760×100 / 72pt；关闭按钮 `(-95,-105)` 100×100；三个卡槽 `x = -340/0/340`、`y = 30`、300×720；
+- 商店额外：`Balance (0,-212)` 40pt 金色、`PageLabel (0,470)`、`Prev/Next (±330,440)`、`Hint (0,180)`、**`RerollButton` (top `0,-330`) 300×84**；
+- 抽卡额外：`Message (0,-232)` 34pt；
+- 卡槽内部（300×720）：标题 `-24` h60 38pt → **图标 `Icon` `-96` 150×150**（`Image`，`preserveAspect`，无 sprite 时自动隐藏）→ 描述 `-258` 272×220 24pt → 价格 `from bottom 170` 34pt → 按钮 `from bottom 54` 260×92；
+  图标数据来自 `BuffCardDef.icon`（Sprite），在 `SO_BuffCards.asset` 里逐张填。
+  **技能卡配色**：`BuffCardView` 按 `def.kind == Effect` 换色（标题紫 `0.80,0.62,1`、描述淡紫 `0.74,0.70,0.92`），
+  数值卡/debuff 恢复 prefab 里的白/灰。颜色是 prefab 上的序列化字段，要调就改 prefab 上的 6 个 `BuffCardView`。
+- 左上角按钮：`ShopButton (40,-40)`、`DrawButton (276,-40)`，都是 220×88、36pt；
+- **所有 TMP 统一 `FredokaOne-Regular SDF`**（中文走 fallback SimHei）。
+- 芯片 HUD：`TemporaryText` 在金币左侧 `(1,1) pivot(1,0.5) (-232,-65)`、25pt、青色、`prefix = "芯片 "`，与金币（`Money`，同上 25pt 白色）在同一水平线。
 
 脚本：`UI/Shop/ShopPanel.cs`、`UI/Shop/DrawPanel.cs`、`UI/Shop/BuffCardView.cs`。
 
@@ -176,6 +189,7 @@
 | 抽卡（奖励关） | `FreeDrawService.DrawOptions(level, kind)`（分池：效果卡 / 数值卡） | 免费 | ❌（免费领取不计入涨价） |
 
 - 商店 3 张一页，`PrevButton / NextButton / PageLabel` 翻页；
+- **重抽**：`ShopPanel` 顶部「重抽 N」按钮 → `ShopService.TryReroll()`。价格 `100 + 100 × 重抽次数`（`RerollBasePrice / RerollPriceStep` 常量），**每次重抽涨 100**，`ResetPrices()`（失败 = 新一局）归零；次数存 `PlayerProgress.ShopRerolls`，退出游戏保留。
 - 购买后 `RefreshAll()` 刷新当前页价格和可点性；
 - 效果卡 `soldInShop = true`，但**不参与常规权重池**：`RefreshStock` 先按权重抽 9 张数值/debuff，再按 `SO_BuffCards.effectCardChance`（0.18）独立掷骰插 1 张效果卡。
   - 为什么不放进权重池：把效果卡塞进权重池时实测 **56%** 会出现（9 格抽 13 张，权重压不住）。独立掷骰才能真正控制稀有度。
@@ -219,30 +233,44 @@ UI：`LaunchScreen` 里新增 `DrawButton`（在 `ShopButton` 右边，紫色）
 
 ---
 
-## 三、已定的设计（策划案已确认，待实现）
+## 三、已定的设计
 
-### 双层进度模型
+### 双层进度模型（2026-11-12 定稿：方案 B）
 
 ```
-永久层（存档）：金币 · 零件等级 · 关卡进度 · 射击模式   → 决定“底线”（加算）
-局内层（不存卡）：芯片 · 已购卡 · 层数                  → 决定“这局怎么玩”（乘算+机制）
+永久层（失败也保留）：金币 · 零件等级 · 合并板 · 射击模式 · 设置 · 教程标记
+局内层（run，失败清零）：关卡进度 · 芯片 · 已购卡 · 技能数值 · 商店涨价计数 · 抽卡记录
 ```
 
-- **失败 = 重打当前关**（2026-11-11 规则调整）：
-  - **本关赚的芯片全部作废**（回到进关余额；买卡花掉的不退）；
-  - 只作废这一关**没领**的免费抽卡奖励；
-  - 已经拿到的卡（技能 + 数值）、商店涨价计数**全部保留，不重置**；
-  - **关卡进度与零件保留**（本来就在存档里）。
-- 存档：**只存芯片 + 购买次数**（两个 int），卡不存；
-- 冷启动：芯片在、卡没了 → 商店可当场重建 build。
-- ⚠️ 这条和旧的"失败卡清零 / 芯片返还 30% / 价格归零"冲突，旧口径已作废；反刷机制还没补（见五、已知坑）。
+- **只有失败会重置 run**：关卡回第 1 关、芯片归 0、技能/数值清空、商店价格归零、抽卡记录清空；
+- **退出游戏不重置**：所有数据（含局内层）都进存档，重进原地继续；
+- 永久层永远保留（零件升级是"永久奖励"）。
+- 旧口径（"失败卡清零 / 芯片返还 30% / 价格归零"）已全部作废。
+
+### 存档结构
+
+`PlayerProgress`（JsonUtility → `PlayerPrefs["Progress"]`）现在同时承载两层：
+
+| 字段 | 层 | saver |
+|---|---|---|
+| `CurrentLevelIndex` | 局内 | `LevelPlacer`（SaveKey.LevelPlacer） |
+| `WalletsData`（金币 + 芯片） | 混合 | `WalletService`（SaveKey.WalletService） |
+| `BoardData` / `PlayerData` / `IncomeLevel` / `AddPartlevel` | 永久 | `BoardManager` / `UpgradeLevelController` / `UpgradeSystem` |
+| `SelectedFireMode` / 设置 / `IsTutorialShown` | 永久 | `FireModeWindow` / `SettingsWindow` 等 |
+| `HasRunState` + `RunStats`（解锁位 + 8 个数值） | 局内 | `RunBuffService`（SaveKey.RunStats） |
+| `ShopNumericPurchases` / `ShopEffectPurchases` | 局内 | `ShopService`（SaveKey.ShopPrices） |
+| `FreeDrawClaimed` / `FreeDrawExpired` | 局内 | `FreeDrawService`（SaveKey.FreeDrawState） |
+
+**商店货架不进存档**：每关 `LaunchState.Enter → RefreshStock()` 重刷。
+
+自动存档：`AutoSaveService` 监听 `Application.focusChanged(false)` 和 `Application.quitting`，切后台/退出时写盘，避免中途杀进程丢掉本关芯片。
 
 ### 货币
 
 | 货币 | 来源 | 用途 | 失败 |
 |---|---|---|---|
 | 金币（现有） | 击杀少量 + 通关奖励 | 零件升级（永久） | 保留 |
-| 芯片（新增） | 普通怪 +1、触手/精英 +3、通关底薪 +40（奖励关 ×2） | 商店抽卡（200 起，每次 +60）、重抽 | **本关所赚作废**（回到进关余额） |
+| 芯片（新增） | 普通怪 +1、触手/精英 +3、通关底薪 +40（奖励关 ×2） | 商店抽卡（200 起，每次 +60）、重抽 | **清零**（run 重置） |
 
 单关敌人数量：Level_1 ≈ 97、Level_2~4 ≈ 170，实际击杀 60~80% → 单关芯片约 60~140。
 
@@ -282,8 +310,8 @@ level % 15 == 0                  → 双抽（效果卡 + 数值卡）
 | 5b-1 | **卡牌数据 + 商店逻辑**：`BuffCardDef` / `BuffCardDatabase` / `ShopService` / `SO_BuffCards.asset`（22 张卡） | ✅ 已完成 |
 | 5b-2 | **ShopPanel**：LaunchScreen 内的商店面板（3 张候选 + 价格 + 购买） | ✅ 已完成（粗糙版，待精简） |
 | 6a | **免费抽卡**：每 3/5/15 关的 3 选 1（`FreeDrawService` + `DrawPanel`） | ✅ 已完成 |
-| 6b | ~~失败返还 30% 芯片~~ → 规则调整为「失败只作废本关未领奖励，其余全保留」 | ➖ 已作废 |
-| 7 | 芯片存档（`PlayerProgress` + `SaveKey`） | ⬜ |
+| 6b | ~~失败返还 30% 芯片~~ → 改为「失败 = run 结束，重置局内层」 | ➖ 已作废 |
+| 7 | **全量持久化**：`PlayerProgress` 扩字段 + 三个服务实现存读 + `SaveKey` 三个新 key + 自动存档 | ✅ 已完成 |
 
 ### 一次命中现在是怎么走的
 
@@ -341,8 +369,13 @@ if (数值 <= 0) return;               // 解锁后有多强
 | **场景重载丢状态** | 跨关数据必须放 ProjectContext 级服务（`RunBuffService` 就是） |
 | **静态状态跨局残留** | `static` 字段不会随场景重载重置。效果实例保持无状态；跨局数据放服务里并由 `Reset()` 清空 |
 | **WindowService 栈** | `Open` 会隐藏当前窗口并压栈，`Close` 会重开栈顶；商店建议做成面板而不是新窗口 |
-| **失败 = 这一关白打（防刷）** | 进关时（`LaunchState.Exit`）由 `RunEconomyService.SnapshotLevelStart()` 记下芯片余额；失败时 `RollbackLevelChips()` 把芯片恢复到该值 → 本关击杀/奖励的芯片全部作废，**买卡的消费不退**（卡也保留）。必须在开失败界面前回滚，因为 `FailWindow.OnEnable` 会存档 |
-| **`debugUnlockAllEffects` 上线前必须关** | `SO_ProjectileConfig` 里现在是 `true`（开局全解锁，方便调手感）。上线/接卡池后改为 `false`，否则玩家一开局就白送四个技能 |
+| **失败 = run 结束** | `LoseGameState.Enter()` 依次：`LevelPlacer.ResetToFirstLevel()` → 芯片清零 → `RunBuffService.ResetForNewRun()` → `ShopService.ResetPrices()` → `FreeDrawService.Reset()` → 存档 → 开失败界面。**顺序不能乱**：重置完必须立刻存盘（`FailWindow.OnEnable` 还会再存一次） |
+| **调试模式的写保护** | `RunBuffService.UpdateProgress` 在 `debugSkillMode != UseSaved` 时直接 return —— 调试用的解锁状态永远不会进存档。所以 `ForceAllLocked` / `ForceAllUnlocked` 可以随便切，切回 `UseSaved` 立刻恢复真实进度 |
+| **`debugSkillMode` 上线前必须回 `UseSaved`** | `SO_ProjectileConfig` 里现在是 `UseSaved`。发布前确认不是 Force*，否则玩家一开局就白送四个技能或者永远没技能 |
+| **三个 run 服务必须 `NonLazy()` 绑定** | `RunBuffService` / `ShopService` / `FreeDrawService` 在构造函数里 `Register(SaveKey...)`。如果懒加载，它们会在 `InitGameplayState` 读完档之后才构造，`LoadProgress` 永远轮不到 → 存档读不回来。绑定时已加 `.NonLazy()`，别删 |
+| **一个 SaveKey 只能挂一个 saver** | `SaveLoadService.saverService` 是 `Dictionary<SaveKey, IProgressSaver>`，同 key 注册会覆盖。所以 run 状态拆成了三个 key：`RunStats` / `ShopPrices` / `FreeDrawState` |
+| **读档未完成时不能存档（会把存档写空）** | `ProjectContext` 的服务在游戏启动时就构造好了，但**数据要等 `InitGameplayState` 才从存档回灌**。这期间钱包是 0、关卡是 0。`AutoSaveService` 如果在此时被触发（切窗口/退出），就会把 0 写回存档 —— 实测进游戏时切了一下窗口，金币和芯片被清零，关卡号却保留了（因为它来自已加载的 progress 对象）。现在用 `IPersistentProgressService.IsLoaded` 做闸门：`InitGameplayState.NotifyProgressReaderServices()` 先 `MarkUnloaded()`，回灌完再 `MarkLoaded()`；`AutoSaveService` 和编辑器退出存档都检查这个标记 |
+| **强退可以规避失败** | "退出游戏保存一切"意味着玩家可以在快死时杀进程，重进从本关开头继续（卡和芯片都在）。这是本设计的固有漏洞，单机休闲向可以接受；要堵就得做"进关即存档 / 退出视为失败" |
 | **字体授权** | `SimHei SDF` 由 Windows 系统字体 `simhei.ttf` 生成，**不能随游戏分发**。上线前换成有授权的 CJK 字体（思源黑体 / Noto Sans SC）：替换 `StaticAssets/Fonts/Chinese/` 下的 ttf 并重建 TMP 资产，然后把 `TMP Settings` 的 fallback 指向新资产 |
 | **`.meta` 不能丢** | 迁移/复制工程时丢 meta = GUID 变化 = 场景与预制体引用全断 |
 | **Level_1 有断引用（历史遗留）** | `Level_1.prefab` 里的 `WallContext` 物体挂着已删除的 `Wall` / `WallHealth` / `WallDamageImpact`（guid 在工程里都找不到），每次 Play 都会刷 `The referenced script on this Behaviour is missing!`。该物体 `m_IsActive: 0`，暂不影响玩法 |
@@ -356,6 +389,10 @@ if (数值 <= 0) return;               // 解锁后有多强
 - **编译校验流程**：`refresh_unity(compile=request)` → `read_console(types=["error"])`。
 - **pwsh 可能不可用**：沙箱给工作区授予写权限时会报 `SetNamedSecurityInfoW failed (Win32 5)`，此时改用 `read`/`grep`/`glob` 或 MCP 的 `execute_code`。
 - **Play 模式自动化测试有限制**：工程 `Run In Background` 是关的，编辑器一失焦 `Time.time` 就停；用 MCP 自动跑 Play 测试时记得先确认焦点，否则子弹根本不飞。
+- **清档**：菜单 `Tools/Save/Clear Save`（`Scripts/Editor/SaveDebugTools.cs`）。删除 `PlayerPrefs["Progress"]`，**必须先退出 Play 模式**，否则会被 `AutoSaveService` 立刻覆盖。
+- **调技能解锁**：`SO_ProjectileConfig.debugSkillMode`
+  - 想看纯子弹 → `ForceAllLocked`；想全效果 → `ForceAllUnlocked`；真实流程 → `UseSaved`；
+  - 调试模式不进存档，切换后**下次进关/重进 Play 生效**，不用清档。
 - **备份**：旧工程里有 `_Backup_Explosion_2026-11-06/` 与 `_Backup_Burn_2026-11-06/`。
 
 ---
@@ -367,11 +404,12 @@ if (数值 <= 0) return;               // 解锁后有多强
 | 一次命中打谁（单体/范围） | `Logic/Projectile/BulletEffects/BulletEffects.cs`（`ApplyShot`）、`Logic/Projectile/EnemyQuery.cs` |
 | 新增/调整效果 | `Logic/Projectile/BulletEffects/*BulletEffect.cs` + `BulletEffects.Effects` 数组 |
 | 本局数值（范围半径、爆炸倍率、燃烧/冰冻） | `Logic/Buff/RunBuffService.cs`、`Logic/Projectile/BulletStats.cs`；基准值在 `SO_ProjectileConfig` |
-| 技能解锁 / 卡牌接口 | `Logic/Projectile/BulletEffectId.cs`、`RunBuffService.Unlock / AddXxx`；调试开关 `SO_ProjectileConfig.debugUnlockAllEffects` |
+| 技能解锁 / 卡牌接口 | `Logic/Projectile/BulletEffectId.cs`、`RunBuffService.Unlock / AddXxx`；调试开关 `SO_ProjectileConfig.debugSkillMode` |
 | 卡牌数据 / 商店 | `Logic/Buff/BuffCardDef.cs`、`BuffCardDatabase.cs`、`ShopService.cs`；卡表在 `SO_BuffCards.asset` |
 | 免费抽卡 | `Logic/Buff/FreeDrawService.cs`、`UI/Shop/DrawPanel.cs` |
 | 中文字体 | `StaticAssets/Fonts/Chinese/SimHei SDF.asset` + `TMP Settings` 的 fallback（上线前换授权字体） |
-| 芯片 / 关卡结算 | `Logic/Reward/LevelRewardService.cs`（通关奖励）、`Logic/Buff/RunEconomyService.cs`（失败回滚本关芯片）、`SO_RewardConfig`、`SO_EnemyConfig` / `SO_TentacleConfig` 的 `chipsPerKill` |
+| 芯片 / 关卡结算 | `Logic/Reward/LevelRewardService.cs`（通关奖励）、`States/GameplayStateMachine/LoseGameState.cs`（失败重置 run）、`SO_RewardConfig`、`SO_EnemyConfig` / `SO_TentacleConfig` 的 `chipsPerKill` |
+| 存档 / 局内持久化 | `Data/PlayerProgress.cs`、`Infrastructure/Enums.cs`（SaveKey）、`Logic/Save/AutoSaveService.cs` |
 | 货币显示（临时） | `UI/HUD/TemporaryText.cs`（按货币类型订阅）；`MoneyText.cs` 也按类型过滤了 |
 | 爆炸/燃烧/冰冻的具体表现 | `Logic/Projectile/{BurnEffect,FreezeEffect,ExplosionVfx}.cs` |
 | 敌人行为 | `Infrastructure/States/EnemyStateMachine/*`、`Logic/Stickman/Enemy.cs` |

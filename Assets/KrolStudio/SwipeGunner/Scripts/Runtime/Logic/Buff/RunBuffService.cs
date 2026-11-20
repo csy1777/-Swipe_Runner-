@@ -21,7 +21,7 @@ namespace KrolStudio
     ///   - 技能有多强 → BulletStats 的数值字段，数值卡调 AddXxx()。
     /// 失败时 Reset() 会同时清空两者，回到"纯子弹"。
     /// </summary>
-    public class RunBuffService : IRunBuffService
+    public class RunBuffService : IRunBuffService, IProgressSaver, IProgressReader
     {
         /// <summary>只读基准值来源（SO_ProjectileConfig）。</summary>
         readonly ProjectileConfig baseline;
@@ -30,28 +30,66 @@ namespace KrolStudio
         BulletStats stats;
 
         [Inject]
-        public RunBuffService(ProjectileConfig baseline)
+        public RunBuffService(ProjectileConfig baseline, ISaveLoadService saveLoadService)
         {
             this.baseline = baseline;
 
             // 冷启动 / 新一局：从基准值开始
             Reset();
+
+            // 局内状态也要跨"退出游戏"保留（失败时才清零）
+            saveLoadService.Register(SaveKey.RunStats, this);
         }
 
         public BulletStats Stats => stats;
 
+        // ==================== 存档 ====================
+
+        public void UpdateProgress(PlayerProgress progress)
+        {
+            // 调试模式（强制全解锁 / 强制纯子弹）不把状态写进存档：
+            // 这样随便切调试模式，真实进度都不会被污染，切回 UseSaved 立刻恢复。
+            if (IsDebugOverrideActive)
+                return;
+
+            progress.RunStats = stats;
+            progress.HasRunState = true;
+        }
+
+        public void LoadProgress(PlayerProgress progress)
+        {
+            // 老存档没有局内状态：保留构造函数里的初始值
+            if (progress != null && progress.HasRunState)
+                stats = progress.RunStats;
+
+            ApplyDebugOverride();
+        }
+
         /// <summary>
-        /// 回到本局初始状态：解锁全部清空、数值重新取 baseline。
-        /// 失败时调用（LoseGameState），跨关通关时不要调用。
-        ///
-        /// 调试开关 baseline.debugUnlockAllEffects 为 true 时会解锁全部效果
-        /// （现阶段还没有卡池，靠它保持"技能全开"的旧手感；接上卡池后改成 false）。
+        /// 冷启动 / 构造时的初始状态：baseline + 调试覆盖。
         /// </summary>
         public void Reset()
         {
+            ResetInternal();
+            ApplyDebugOverride();
+        }
+
+        /// <summary>
+        /// 失败重置 run 时调用：清空解锁和数值，回到 baseline。
+        /// 调试模式开着时仍然按调试模式来（ForceAllUnlocked 下失败后依旧全解锁），
+        /// 方便在调试状态下测别的流程。
+        /// </summary>
+        public void ResetForNewRun()
+        {
+            ResetInternal();
+            ApplyDebugOverride();
+        }
+
+        void ResetInternal()
+        {
             stats = new BulletStats
             {
-                UnlockedEffects = BuildInitialMask(),
+                UnlockedEffects = 0,
                 AoeRadius = baseline.aoeRadius,
                 ExplosionDirectExtra = baseline.explosionDirectExtra,
                 ExplosionDamageMultiplier = baseline.explosionDamageMultiplier,
@@ -63,11 +101,25 @@ namespace KrolStudio
             };
         }
 
+        bool IsDebugOverrideActive => baseline.debugSkillMode != DebugSkillMode.UseSaved;
+
+        /// <summary>把配置里的调试模式套用到解锁位上。UseSaved 时什么都不做。</summary>
+        void ApplyDebugOverride()
+        {
+            switch (baseline.debugSkillMode)
+            {
+                case DebugSkillMode.ForceAllLocked:
+                    stats.UnlockedEffects = 0;
+                    break;
+
+                case DebugSkillMode.ForceAllUnlocked:
+                    stats.UnlockedEffects = BuildInitialMask();
+                    break;
+            }
+        }
+
         int BuildInitialMask()
         {
-            if (!baseline.debugUnlockAllEffects)
-                return 0;   // 真正的开局：纯子弹，什么效果都没有
-
             return Bit(BulletEffectId.Aoe)
                  | Bit(BulletEffectId.Explosion)
                  | Bit(BulletEffectId.Burn)

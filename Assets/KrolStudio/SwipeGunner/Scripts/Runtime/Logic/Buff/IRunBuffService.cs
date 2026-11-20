@@ -18,6 +18,9 @@ namespace KrolStudio
         /// <summary>回到本局初始状态（清空解锁和所有加成，重新读 baseline）。</summary>
         void Reset();
 
+        /// <summary>失败重置 run 时调用：无条件清空（不受调试开关影响）。</summary>
+        void ResetForNewRun();
+
         // ---------- 解锁 ----------
 
         /// <summary>解锁一个效果（效果卡用）。重复解锁没有副作用。</summary>

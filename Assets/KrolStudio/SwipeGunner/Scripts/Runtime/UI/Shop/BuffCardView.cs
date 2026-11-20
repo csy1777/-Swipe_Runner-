@@ -16,18 +16,34 @@ namespace KrolStudio
     public class BuffCardView : MonoBehaviour
     {
         [SerializeField] TextMeshProUGUI title;
+        [SerializeField] Image icon;
         [SerializeField] TextMeshProUGUI description;
         [SerializeField] TextMeshProUGUI price;
         [SerializeField] Button button;
         [SerializeField] TextMeshProUGUI buttonLabel;
 
+        [Header("技能卡配色（效果卡用来和数值卡区分）")]
+        [SerializeField] Color effectTitleColor = new Color(0.80f, 0.62f, 1f, 1f);
+        [SerializeField] Color effectDescriptionColor = new Color(0.74f, 0.70f, 0.92f, 1f);
+
+        [Header("debuff 配色（有得有失，用暖色警示）")]
+        [SerializeField] Color debuffTitleColor = new Color(1f, 0.66f, 0.42f, 1f);
+        [SerializeField] Color debuffDescriptionColor = new Color(1f, 0.80f, 0.68f, 1f);
+
         BuffCardDef card;
         System.Action<BuffCardDef> onClicked;
+
+        Color normalTitleColor;
+        Color normalDescriptionColor;
 
         void Awake()
         {
             if (button != null)
                 button.onClick.AddListener(HandleClick);
+
+            // 记下 prefab 里配的"普通卡"颜色，效果卡用另一套，其余卡恢复成这套
+            if (title != null) normalTitleColor = title.color;
+            if (description != null) normalDescriptionColor = description.color;
         }
 
         void OnDestroy()
@@ -53,6 +69,36 @@ namespace KrolStudio
             if (price != null) price.text = priceText;
             if (buttonLabel != null) buttonLabel.text = buttonText;
             if (button != null) button.interactable = interactable;
+
+            // 没配图时把 Image 关掉，否则会显示一个白色方块
+            if (icon != null)
+            {
+                icon.sprite = def.icon;
+                icon.enabled = def.icon != null;
+            }
+
+            // 按卡牌类型换色：效果卡偏紫（解锁技能），debuff 偏橙（有代价），数值卡保持白/灰
+            if (title != null || description != null)
+            {
+                Color titleColor = normalTitleColor;
+                Color descriptionColor = normalDescriptionColor;
+
+                switch (def.kind)
+                {
+                    case BuffCardKind.Effect:
+                        titleColor = effectTitleColor;
+                        descriptionColor = effectDescriptionColor;
+                        break;
+
+                    case BuffCardKind.Debuff:
+                        titleColor = debuffTitleColor;
+                        descriptionColor = debuffDescriptionColor;
+                        break;
+                }
+
+                if (title != null) title.color = titleColor;
+                if (description != null) description.color = descriptionColor;
+            }
         }
 
         void HandleClick()

@@ -11,6 +11,7 @@ namespace KrolStudio
     ///
     /// 只放"数值"；粒子预制体、材质这类资产仍然放在 ProjectileConfig 里。
     /// </summary>
+    [System.Serializable]
     public struct BulletStats
     {
         /// <summary>

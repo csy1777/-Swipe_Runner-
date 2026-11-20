@@ -86,7 +86,13 @@ namespace KrolStudio
         BoardManager = 1 << 3,            // 8
         UpgradeSystem = 1 << 4,           // 16
         WalletService = 1 << 5,           // 32
-        Ads = 1 << 6,                     // 64  
+        Ads = 1 << 6,                     // 64
+
+        // 局内状态（run）：失败时清零，退出游戏要保留。
+        // 每个存档点必须是独立的 key —— SaveLoadService 的字典是 1 key : 1 saver。
+        RunStats = 1 << 7,                // 128 技能解锁 + 数值
+        ShopPrices = 1 << 8,              // 256 商店涨价计数
+        FreeDrawState = 1 << 9,           // 512 免费抽卡的领取/过期记录
 
         // An interesting experiment, but errors are possible due to carelessness
         All = SettingsWindow
@@ -96,5 +102,8 @@ namespace KrolStudio
             | UpgradeSystem
             | WalletService
             | Ads
+            | RunStats
+            | ShopPrices
+            | FreeDrawState
     }
 }

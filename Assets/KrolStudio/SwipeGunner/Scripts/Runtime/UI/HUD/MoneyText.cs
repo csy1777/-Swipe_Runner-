@@ -33,6 +33,7 @@ namespace KrolStudio
             if (Input.GetKeyDown(KeyCode.C))
             {
                 walletService.AddAmount(CurrencyType.Coins, 10000000);
+                walletService.AddAmount(CurrencyType.Chips, 10000000);
             }
         }
 #endif

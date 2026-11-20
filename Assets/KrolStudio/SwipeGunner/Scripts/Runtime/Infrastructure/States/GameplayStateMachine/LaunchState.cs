@@ -15,7 +15,6 @@ namespace KrolStudio
         readonly ISaveLoadService saveLoadService;
         readonly IPlayerContext playerContext;
         readonly IShopService shopService;
-        readonly IRunEconomyService runEconomyService;
 
         [Inject]
         public LaunchState(GameplayStateMachine gameplayStateMachine,
@@ -27,8 +26,7 @@ namespace KrolStudio
                            IOverHeatHudView overHeatHud,
                            ISaveLoadService saveLoadService,
                            IPlayerContext playerContext,
-                           IShopService shopService,
-                           IRunEconomyService runEconomyService)
+                           IShopService shopService)
         {
             this.gameplayStateMachine = gameplayStateMachine;
             this.logService = logService;
@@ -40,7 +38,6 @@ namespace KrolStudio
             this.saveLoadService = saveLoadService;
             this.playerContext = playerContext;
             this.shopService = shopService;
-            this.runEconomyService = runEconomyService;
         }
 
         public UniTask Enter()
@@ -65,12 +62,9 @@ namespace KrolStudio
 
         public UniTask Exit()
         {
-            saveLoadService.SaveProgress(SaveKey.All);     // For saving the upgrade and other related data
-
-            // 离开 LaunchScreen、真正开始打这一关：记下芯片余额。
-            // 失败时回滚到这个值 → 本关击杀/奖励的芯片全部作废。
-            // 必须在商店购买之后快照，这样"已经花掉的芯片"不会被退回。
-            runEconomyService.SnapshotLevelStart();
+            // 离开 LaunchScreen 进入战斗前存一次：
+            // 商店买到的卡、抽卡领到的卡都已经生效，退出游戏要能保留。
+            saveLoadService.SaveProgress(SaveKey.All);
 
             return default;
         }

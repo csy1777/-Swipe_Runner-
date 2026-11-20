@@ -2,6 +2,21 @@ using UnityEngine;
 
 namespace KrolStudio
 {
+    /// <summary>
+    /// 调试用的技能解锁模式。只在开发期用，发布时必须留在 <see cref="UseSaved"/>。
+    /// </summary>
+    public enum DebugSkillMode
+    {
+        /// <summary>按存档走（发布用）。</summary>
+        UseSaved = 0,
+
+        /// <summary>强制纯子弹：忽略存档里的解锁位，所有技能都锁着。</summary>
+        ForceAllLocked = 1,
+
+        /// <summary>强制全解锁：测试各种技能组合用。</summary>
+        ForceAllUnlocked = 2,
+    }
+
     [CreateAssetMenu(fileName = "ProjectileConfig", menuName = "Configs/ProjectileConfig")]
     public class ProjectileConfig : ScriptableObject
     {
@@ -89,15 +104,18 @@ namespace KrolStudio
         // ==================== [冰冻效果] 结束 ====================
 
         // ==================== [调试] 开始 ====================
-        // 现阶段还没有卡池，用这个开关决定"开局有没有技能"。
-        //   true  → 四个效果全部解锁（等于旧行为，方便继续调手感）
-        //   false → 纯子弹，什么效果都没有（用来验证锁定 / 失败清零）
-        // 卡池接上（阶段 5）后改成 false，改由卡牌调 Unlock。
+        // 调试时决定"技能解锁状态"，三态：
+        //   UseSaved        → 完全按存档走（**发布必须用这个**）
+        //   ForceAllLocked  → 强制纯子弹：方便验证"开局什么样"、失败重置、卡牌从零构筑
+        //   ForceAllUnlocked→ 强制全解锁：方便调手感 / 测试技能组合
+        //
+        // 关键点：调试模式**不会写进存档**（UpdateProgress 会跳过 RunStats），
+        // 所以随便切，存档里的真实进度不受影响，切回 UseSaved 立刻恢复。
         // ========================================================
 
         [Header("Debug / 调试")]
-        [Tooltip("开局直接解锁全部效果（范围/爆炸/燃烧/冰冻）。接上卡池后改成 false。")]
-        public bool debugUnlockAllEffects = true;
+        [Tooltip("调试用技能解锁模式。发布前必须改回 UseSaved。")]
+        public DebugSkillMode debugSkillMode = DebugSkillMode.UseSaved;
 
         // ==================== [调试] 结束 ====================
     }

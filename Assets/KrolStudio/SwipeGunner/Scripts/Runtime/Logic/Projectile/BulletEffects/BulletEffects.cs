@@ -40,14 +40,10 @@ namespace KrolStudio
         /// <param name="context">本次命中的上下文（IsDirectHit 应为 true）。</param>
         public static void ApplyShot(BulletEffectContext context)
         {
-            // 配置缺失：什么都做不了
             if (context.Config == null || context.DirectTarget == null)
                 return;
 
             // ---------- 1) 直击目标：永远走一遍 ----------
-            // 注意这里【不】判断目标是否还活着：
-            // 直击伤害可能已经把它打死了，但爆炸特效、范围伤害必须照常触发
-            // （"一枪打死最后一只"也应该炸开），所以死亡由各个效果自己兜。
             ApplyAll(context.DirectTarget, context);
 
             // ---------- 2) 范围：只有解锁了范围技能、且半径 > 0 才查 ----------

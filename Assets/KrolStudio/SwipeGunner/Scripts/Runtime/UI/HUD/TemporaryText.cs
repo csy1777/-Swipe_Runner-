@@ -19,6 +19,9 @@ namespace KrolStudio
         [Tooltip("要显示哪种货币。")]
         [SerializeField] CurrencyType currencyType = CurrencyType.Chips;
 
+        [Tooltip("数字前面的前缀（例如 \"芯片\"），留空则只显示数字。")]
+        [SerializeField] string prefix = string.Empty;
+
         [Tooltip("显示数字的 TMP 文本。")]
         [SerializeField] TextMeshProUGUI valueText;
 
@@ -53,7 +56,7 @@ namespace KrolStudio
             if (valueText == null)
                 return;
 
-            valueText.text = NumberFormatter.Format(amount);
+            valueText.text = prefix + NumberFormatter.Format(amount);
         }
     }
 }
