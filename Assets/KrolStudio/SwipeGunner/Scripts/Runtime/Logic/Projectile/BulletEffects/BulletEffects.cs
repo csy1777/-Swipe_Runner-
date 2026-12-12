@@ -27,7 +27,7 @@ namespace KrolStudio
             new BurnBulletEffect(),
             new FreezeBulletEffect(),
         };
-
+        
         /// <summary>范围查询结果（静态复用，避免每发子弹都产生 GC）。</summary>
         static readonly List<IHealth> RadiusTargets = new List<IHealth>(32);
 
